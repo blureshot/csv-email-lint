@@ -1,0 +1,17 @@
+# Copy to .github/workflows/csv-email-lint.yml in your repository.
+name: csv-email-lint
+on:
+  pull_request:
+    paths: ["contacts/**.csv"]
+  push:
+    branches: [main]
+    paths: ["contacts/**.csv"]
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: blureshot/csv-email-lint@v1
+        with:
+          files: contacts/
+          fail-on: syntax,duplicate,disposable

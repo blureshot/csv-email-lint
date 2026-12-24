@@ -1,0 +1,26 @@
+name: test
+on:
+  push:
+  pull_request:
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest -v
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sample CSV must fail with 4 issues
+        uses: ./
+        id: dirty
+        continue-on-error: true
+        with:
+          files: examples/contacts.csv
+      - run: test "${{ steps.dirty.outcome }}" = "failure" && test "${{ steps.dirty.outputs.failing }}" = "4"
+      - name: Report only mode passes
+        uses: ./
+        with:
+          files: examples/contacts.csv
+          fail-on: none

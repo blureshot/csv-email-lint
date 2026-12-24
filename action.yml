@@ -1,0 +1,64 @@
+name: CSV email lint
+description: Check email columns in CSV files for syntax errors, duplicates, disposable domains and role addresses. No network access.
+author: blureshot
+branding:
+  icon: at-sign
+  color: purple
+inputs:
+  files:
+    description: CSV files, folders or glob patterns, separated by new lines or commas.
+    required: true
+  column:
+    description: Email column name or 1 based number. Detected from the header by default. Comma separated for several.
+    required: false
+    default: ""
+  fail-on:
+    description: "Checks that fail the job: syntax, duplicate, disposable, role, typo, empty, all or none."
+    required: false
+    default: syntax,duplicate,disposable
+  disposable-file:
+    description: Path to an extra list of disposable domains, one per line.
+    required: false
+    default: ""
+  allow-role:
+    description: Role local parts to accept, for example sales,support.
+    required: false
+    default: ""
+  fold-plus:
+    description: Treat name+tag@ and name@ as the same address when looking for duplicates.
+    required: false
+    default: "false"
+  fold-gmail-dots:
+    description: Treat dots in Gmail local parts as insignificant when looking for duplicates.
+    required: false
+    default: "false"
+outputs:
+  failing:
+    description: Number of issues in checks listed in fail-on.
+    value: ${{ steps.lint.outputs.failing }}
+  counts:
+    description: JSON object with the number of issues per check.
+    value: ${{ steps.lint.outputs.counts }}
+runs:
+  using: composite
+  steps:
+    - id: lint
+      shell: bash
+      env:
+        CSV_EMAIL_LINT_FILES: ${{ inputs.files }}
+        CEL_COLUMN: ${{ inputs.column }}
+        CEL_FAIL_ON: ${{ inputs.fail-on }}
+        CEL_DISPOSABLE: ${{ inputs.disposable-file }}
+        CEL_ALLOW_ROLE: ${{ inputs.allow-role }}
+        CEL_FOLD_PLUS: ${{ inputs.fold-plus }}
+        CEL_FOLD_GMAIL: ${{ inputs.fold-gmail-dots }}
+      run: |
+        args=(--fail-on "$CEL_FAIL_ON" --allow-role "$CEL_ALLOW_ROLE")
+        if [ -n "$CEL_COLUMN" ]; then
+          IFS=',' read -ra cols <<< "$CEL_COLUMN"
+          for c in "${cols[@]}"; do args+=(--column "$(echo "$c" | xargs)"); done
+        fi
+        if [ -n "$CEL_DISPOSABLE" ]; then args+=(--disposable-file "$CEL_DISPOSABLE"); fi
+        if [ "$CEL_FOLD_PLUS" = "true" ]; then args+=(--fold-plus); fi
+        if [ "$CEL_FOLD_GMAIL" = "true" ]; then args+=(--fold-gmail-dots); fi
+        python3 "$GITHUB_ACTION_PATH/csv_email_lint.py" "${args[@]}"
